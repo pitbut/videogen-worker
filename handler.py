@@ -64,6 +64,8 @@ print(f"[worker] модель загружена за {time.time() - t0:.0f} с,
 def handler(job):
     inp = job["input"]
     t = time.time()
+    stage = "подготовка"
+    torch.cuda.reset_peak_memory_stats()
     try:
         w, h = int(inp.get("width", 1280)), int(inp.get("height", 704))
         frames = int(inp.get("num_frames", 121))
@@ -73,11 +75,13 @@ def handler(job):
         kw = dict(prompt=inp["prompt"], negative_prompt=inp.get("negative_prompt") or DEFAULT_NEG,
                   height=h, width=w, num_frames=frames, num_inference_steps=steps,
                   guidance_scale=float(inp.get("guidance", 5.0)), generator=g)
+        stage = "генерация"
         if inp.get("mode") == "i2v":
             img = Image.open(io.BytesIO(base64.b64decode(inp["image_b64"]))).convert("RGB").resize((w, h))
             frames_out = pick(i2v)(image=img, **kw).frames[0]
         else:
             frames_out = pick(t2v)(**kw).frames[0]
+        stage = "кодирование mp4"
         with tempfile.NamedTemporaryFile(suffix=".mp4") as f:
             export_to_video(frames_out, f.name, fps=24)
             data = open(f.name, "rb").read()
@@ -100,7 +104,8 @@ def handler(job):
         return {"uploaded": False, "seconds": secs, "video_b64": base64.b64encode(data).decode()}
     except Exception as e:
         traceback.print_exc()
-        return {"error": f"{type(e).__name__}: {e}"[:500]}
+        mem = f"{torch.cuda.max_memory_allocated() / 2**30:.1f}/{vram:.0f} ГБ"
+        return {"error": f"[{stage}, {mode_info}, пик {mem}] {type(e).__name__}: {e}"[:500]}
     finally:
         torch.cuda.empty_cache()
 
