@@ -12,6 +12,7 @@ VOL = "/runpod-volume"
 if os.path.isdir(VOL):
     os.environ.setdefault("HF_HOME", f"{VOL}/hf")
 os.environ.setdefault("HF_HUB_ENABLE_HF_TRANSFER", "1")
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 
 import requests
 import runpod
@@ -31,6 +32,9 @@ t2v = WanPipeline.from_pretrained(MODEL, vae=vae, torch_dtype=torch.bfloat16)
 i2v = WanImageToVideoPipeline.from_pretrained(
     MODEL, vae=vae, transformer=t2v.transformer, text_encoder=t2v.text_encoder, tokenizer=t2v.tokenizer,
     scheduler=t2v.scheduler, torch_dtype=torch.bfloat16)
+
+# VAE декодирует 720p-ролик целиком; без тайлов на 24 ГБ — нехватка памяти (проверено на RTX 4090)
+vae.enable_tiling()
 
 vram = torch.cuda.get_device_properties(0).total_memory / 2**30
 # 24 ГБ (RTX 4090/A5000) — выгрузка частей на CPU, 40+ ГБ — всё в видеопамяти
