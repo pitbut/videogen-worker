@@ -1,0 +1,11 @@
+diffusers>=0.35.1
+transformers>=4.49,<5
+accelerate>=1.1
+ftfy
+sentencepiece
+imageio
+imageio-ffmpeg
+hf_transfer
+runpod>=1.7
+requests
+pillow
